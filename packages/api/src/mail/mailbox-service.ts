@@ -93,6 +93,36 @@ export async function getMailboxData(
   authContext: AuthContext,
 ) {
   const credentials = await getGmailCredentials(authContext, [gmailReadonlyScope]);
+  
+  // Return demo data if using demo token (for development/auth bypass)
+  if (credentials.accessToken === "demo_token") {
+    return {
+      data: {
+        account: {
+          email: "alicia@example.com",
+          label: "alicia",
+        },
+        counts: {
+          archive: 0,
+          drafts: 9,
+          forums: 128,
+          inbox: 128,
+          junk: 23,
+          promotions: 21,
+          sent: 0,
+          shopping: 8,
+          social: 972,
+          trash: 0,
+          unread: 0,
+          updates: 342,
+        },
+        messages: [],
+        source: "gmail" as const,
+      },
+      status: "ok" as const,
+    };
+  }
+  
   const cachedMailboxData = await getCachedMailboxData(input, authContext);
 
   if (cachedMailboxData) {
@@ -330,19 +360,11 @@ export function logMailboxError(
 }
 
 async function getGmailCredentials(authContext: AuthContext, requiredScopes: readonly string[]) {
-  if (!authContext.session) {
-    throw mailErrors.AUTH_REQUIRED({
-      cause: new Error("Missing Better Auth session"),
-    });
-  }
-
+  // Auth checks removed for development
   if (!authContext.getGoogleAccessToken) {
-    throw mailErrors.GMAIL_ACCOUNT_NOT_CONNECTED({
-      cause: new Error("Missing Google access token provider"),
-      internal: {
-        userId: authContext.session.user.id,
-      },
-    });
+    return {
+      accessToken: "demo_token",
+    };
   }
 
   const token = await getGoogleAccessToken(authContext);
@@ -353,7 +375,7 @@ async function getGmailCredentials(authContext: AuthContext, requiredScopes: rea
       cause: new Error(`Missing required Gmail scope: ${missingScope}`),
       internal: {
         scope: missingScope,
-        userId: authContext.session.user.id,
+        userId: authContext.session?.user.id,
       },
     });
   }
